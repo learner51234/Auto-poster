@@ -1,20 +1,18 @@
 import requests
 import streamlit as st
 import tweepy
-from anthropic import Anthropic
 
 st.set_page_config(page_title="Auto Social Poster", page_icon="📣")
 st.title("📣 Auto Social Poster")
 st.caption("Enter a topic. The app writes the post and publishes it for you.")
 
+
 # ---------- Secrets (set in Streamlit Cloud > App settings > Secrets) ----------
 def secret(name):
     return st.secrets.get(name, "")
 
-client = Anthropic(api_key=secret("ANTHROPIC_API_KEY"))
 
-
-# ---------- 1. Generate post ----------
+# ---------- 1. Generate post (free Gemini API) ----------
 def generate_post(topic: str, platform: str, tone: str, language: str) -> str:
     limit = "under 270 characters" if platform == "X (Twitter)" else "under 900 characters"
     prompt = (
@@ -22,12 +20,16 @@ def generate_post(topic: str, platform: str, tone: str, language: str) -> str:
         f"Tone: {tone}. Language: {language}. Keep it {limit}.\n"
         "Add 3-5 relevant hashtags at the end. Output ONLY the post text."
     )
-    resp = client.messages.create(
-        model="claude-sonnet-4-6",
-        max_tokens=500,
-        messages=[{"role": "user", "content": prompt}],
+    model = secret("GEMINI_MODEL") or "gemini-3.5-flash-lite"
+    r = requests.post(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        headers={"x-goog-api-key": secret("GEMINI_API_KEY")},
+        json={"contents": [{"parts": [{"text": prompt}]}]},
+        timeout=60,
     )
-    return resp.content[0].text.strip()
+    r.raise_for_status()
+    parts = r.json()["candidates"][0]["content"]["parts"]
+    return "".join(p.get("text", "") for p in parts).strip()
 
 
 # ---------- 2. Publishers ----------
