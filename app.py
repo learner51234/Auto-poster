@@ -66,7 +66,18 @@ def post_telegram(text: str) -> str:
     return "Telegram OK"
 
 
+def post_discord(text: str) -> str:
+    r = requests.post(
+        secret("DISCORD_WEBHOOK_URL"),
+        json={"content": text[:2000]},
+        timeout=30,
+    )
+    r.raise_for_status()
+    return "Discord OK"
+
+
 PUBLISHERS = {
+    "Discord Channel": post_discord,
     "Facebook Page": post_facebook,
     "X (Twitter)": post_x,
     "Telegram Channel": post_telegram,
@@ -77,7 +88,7 @@ topic = st.text_input("Topic", placeholder="e.g. Benefits of drinking water in t
 col1, col2 = st.columns(2)
 tone = col1.selectbox("Tone", ["Friendly", "Professional", "Funny", "Inspirational", "Informative"])
 language = col2.selectbox("Language", ["English", "Urdu", "Roman Urdu", "Hindi", "Arabic"])
-targets = st.multiselect("Post to", list(PUBLISHERS), default=["Telegram Channel"])
+targets = st.multiselect("Post to", list(PUBLISHERS), default=["Discord Channel"])
 auto = st.checkbox("Fully automatic (skip review and post immediately)")
 
 if st.button("Generate & Post", type="primary") and topic and targets:
